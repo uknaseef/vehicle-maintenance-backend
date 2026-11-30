@@ -103,3 +103,4 @@ npm test
 
 - **Avoid overengineering**: Implement only what is needed for the current phase; keep modules extensible for future phases (e.g., vehicles, maintenance logs, FCM notifications) without prematurely building them.
 - **Conventional Commits**: Use clear commit messages (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`).
+
