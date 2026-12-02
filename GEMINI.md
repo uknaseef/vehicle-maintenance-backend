@@ -16,7 +16,7 @@ This file defines the project-specific standards, architecture rules, and workfl
 - **Validation**: `class-validator` + `class-transformer`
 - **Testing**: Vitest (`vitest run`) + Supertest (`test:e2e`)
 - **Linting & Formatting**: Oxlint (`npm run lint`) + Prettier (`npm run format`)
-- **Hosting Target**: Railway / Render
+- **Hosting Target**: Render
 
 ---
 
