@@ -12,6 +12,20 @@ enum DistanceUnit {
   MILES
 }
 
+enum VehicleType {
+  CAR
+  BIKE
+}
+
+enum FuelType {
+  PETROL
+  DIESEL
+  ELECTRIC
+  HYBRID
+  CNG
+  OTHER
+}
+
 model User {
   id               String          @id @default(uuid()) @db.Uuid
   email            String          @unique
@@ -23,6 +37,7 @@ model User {
   createdAt        DateTime        @default(now()) @map("created_at")
   updatedAt        DateTime        @updatedAt @map("updated_at")
   preferences      UserPreference?
+  vehicles         Vehicle[]
 
   @@map("users")
 }
@@ -44,3 +59,70 @@ model UserPreference {
   @@map("user_preferences")
 }
 
+
+model VehicleBrand {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String         @unique
+  slug         String         @unique
+  vehicleTypes VehicleType[]  @map("vehicle_types")
+  logoUrl      String?        @map("logo_url")
+  isActive     Boolean        @default(true) @map("is_active")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  models       VehicleModel[]
+  vehicles     Vehicle[]
+
+  @@index([isActive])
+  @@map("vehicle_brands")
+}
+
+model VehicleModel {
+  id          String       @id @default(uuid()) @db.Uuid
+  brandId     String       @map("brand_id") @db.Uuid
+  name        String
+  vehicleType VehicleType  @map("vehicle_type")
+  isActive    Boolean      @default(true) @map("is_active")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  brand       VehicleBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  vehicles    Vehicle[]
+
+  @@unique([brandId, name, vehicleType])
+  @@index([brandId])
+  @@index([vehicleType])
+  @@index([isActive])
+  @@map("vehicle_models")
+}
+
+model Vehicle {
+  id                 String        @id @default(uuid()) @db.Uuid
+  userId             String        @map("user_id") @db.Uuid
+  vehicleType        VehicleType   @map("vehicle_type")
+  brandId            String?       @map("brand_id") @db.Uuid
+  modelId            String?       @map("model_id") @db.Uuid
+  brandName          String        @map("brand_name")
+  modelName          String        @map("model_name")
+  isCustomBrandModel Boolean       @default(false) @map("is_custom_brand_model")
+  nickname           String?
+  year               Int?
+  registrationNumber String?       @map("registration_number")
+  vin                String?
+  color              String?
+  fuelType           FuelType?     @map("fuel_type")
+  currentOdometer    Int           @default(0) @map("current_odometer")
+  odometerUpdatedAt  DateTime?     @map("odometer_updated_at")
+  purchaseDate       DateTime?     @map("purchase_date")
+  notes              String?
+  deletedAt          DateTime?     @map("deleted_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brand              VehicleBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  model              VehicleModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, deletedAt])
+  @@index([brandId])
+  @@index([modelId])
+  @@map("vehicles")
+}

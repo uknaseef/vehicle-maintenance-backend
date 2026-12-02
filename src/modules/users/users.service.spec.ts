@@ -106,4 +106,3 @@ describe('UsersService', () => {
     expect(result.emailNotificationsEnabled).toBe(false);
   });
 });
-

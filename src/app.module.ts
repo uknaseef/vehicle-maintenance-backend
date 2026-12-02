@@ -5,6 +5,8 @@ import { AppService } from './app.service.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { VehicleCatalogModule } from './modules/vehicle-catalog/vehicle-catalog.module.js';
+import { VehiclesModule } from './modules/vehicles/vehicles.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -16,6 +18,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
     PrismaModule,
     AuthModule,
     UsersModule,
+    VehicleCatalogModule,
+    VehiclesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

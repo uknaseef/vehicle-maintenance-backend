@@ -51,7 +51,9 @@ async function bootstrap(): Promise<void> {
   if (swaggerEnabled) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Vehicle Maintenance Tracker API')
-      .setDescription('REST API for the Vehicle Maintenance Tracker application')
+      .setDescription(
+        'REST API for the Vehicle Maintenance Tracker application',
+      )
       .setVersion('1.0')
       .addBearerAuth()
       .build();

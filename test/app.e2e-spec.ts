@@ -1,6 +1,6 @@
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { DistanceUnit } from '@prisma/client';
+import { DistanceUnit, FuelType, VehicleType } from '@prisma/client';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,9 +33,85 @@ interface StoredPreference {
   updatedAt: Date;
 }
 
+interface StoredVehicleBrand {
+  id: string;
+  name: string;
+  slug: string;
+  vehicleTypes: VehicleType[];
+  logoUrl: string | null;
+  isActive: boolean;
+}
+
+interface StoredVehicleModel {
+  id: string;
+  brandId: string;
+  name: string;
+  vehicleType: VehicleType;
+  isActive: boolean;
+}
+
+interface StoredVehicle {
+  id: string;
+  userId: string;
+  vehicleType: VehicleType;
+  brandId: string | null;
+  modelId: string | null;
+  brandName: string;
+  modelName: string;
+  isCustomBrandModel: boolean;
+  nickname: string | null;
+  year: number | null;
+  registrationNumber: string | null;
+  vin: string | null;
+  color: string | null;
+  fuelType: FuelType | null;
+  currentOdometer: number;
+  odometerUpdatedAt: Date | null;
+  purchaseDate: Date | null;
+  notes: string | null;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 function createInMemoryPrisma(): Record<string, unknown> {
   const users = new Map<string, StoredUser>();
   const prefs = new Map<string, StoredPreference>();
+  const brands: StoredVehicleBrand[] = [
+    {
+      id: '20000000-0000-4000-8000-000000000001',
+      name: 'Honda',
+      slug: 'honda',
+      vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+      logoUrl: null,
+      isActive: true,
+    },
+    {
+      id: '20000000-0000-4000-8000-000000000002',
+      name: 'Toyota',
+      slug: 'toyota',
+      vehicleTypes: [VehicleType.CAR],
+      logoUrl: null,
+      isActive: true,
+    },
+  ];
+  const models: StoredVehicleModel[] = [
+    {
+      id: '30000000-0000-4000-8000-000000000001',
+      brandId: '20000000-0000-4000-8000-000000000001',
+      name: 'Civic',
+      vehicleType: VehicleType.CAR,
+      isActive: true,
+    },
+    {
+      id: '30000000-0000-4000-8000-000000000002',
+      brandId: '20000000-0000-4000-8000-000000000001',
+      name: 'CB350',
+      vehicleType: VehicleType.BIKE,
+      isActive: true,
+    },
+  ];
+  const vehicles = new Map<string, StoredVehicle>();
   let idCounter = 1;
 
   return {
@@ -178,6 +254,182 @@ function createInMemoryPrisma(): Record<string, unknown> {
         return created;
       },
     },
+    vehicleBrand: {
+      findMany: async ({
+        where,
+      }: {
+        where?: {
+          isActive?: boolean;
+          vehicleTypes?: { has: VehicleType };
+          name?: { contains: string };
+        };
+      }) => {
+        return brands.filter((b) => {
+          if (where?.isActive !== undefined && b.isActive !== where.isActive) {
+            return false;
+          }
+          if (
+            where?.vehicleTypes?.has &&
+            !b.vehicleTypes.includes(where.vehicleTypes.has)
+          ) {
+            return false;
+          }
+          if (
+            where?.name?.contains &&
+            !b.name.toLowerCase().includes(where.name.contains.toLowerCase())
+          ) {
+            return false;
+          }
+          return true;
+        });
+      },
+      findFirst: async ({
+        where,
+      }: {
+        where: { id?: string; isActive?: boolean };
+      }) => {
+        return (
+          brands.find(
+            (b) =>
+              (!where.id || b.id === where.id) &&
+              (where.isActive === undefined || b.isActive === where.isActive),
+          ) ?? null
+        );
+      },
+    },
+    vehicleModel: {
+      findMany: async ({
+        where,
+      }: {
+        where?: {
+          isActive?: boolean;
+          brandId?: string;
+          vehicleType?: VehicleType;
+          name?: { contains: string };
+        };
+      }) => {
+        return models
+          .filter((m) => {
+            if (
+              where?.isActive !== undefined &&
+              m.isActive !== where.isActive
+            ) {
+              return false;
+            }
+            if (where?.brandId && m.brandId !== where.brandId) {
+              return false;
+            }
+            if (where?.vehicleType && m.vehicleType !== where.vehicleType) {
+              return false;
+            }
+            if (
+              where?.name?.contains &&
+              !m.name.toLowerCase().includes(where.name.contains.toLowerCase())
+            ) {
+              return false;
+            }
+            return true;
+          })
+          .map((m) => {
+            const brand = brands.find((b) => b.id === m.brandId)!;
+            return {
+              ...m,
+              brand: { id: brand.id, name: brand.name, slug: brand.slug },
+            };
+          });
+      },
+      findFirst: async ({
+        where,
+      }: {
+        where: { id?: string; isActive?: boolean };
+      }) => {
+        const model = models.find(
+          (m) =>
+            (!where.id || m.id === where.id) &&
+            (where.isActive === undefined || m.isActive === where.isActive),
+        );
+        if (!model) return null;
+        const brand = brands.find((b) => b.id === model.brandId)!;
+        return { ...model, brand };
+      },
+    },
+    vehicle: {
+      create: async ({
+        data,
+      }: {
+        data: Partial<StoredVehicle> & {
+          userId: string;
+          vehicleType: VehicleType;
+          brandName: string;
+          modelName: string;
+        };
+      }) => {
+        const now = new Date();
+        const id = `40000000-0000-4000-8000-00000000000${idCounter++}`;
+        const created: StoredVehicle = {
+          id,
+          userId: data.userId,
+          vehicleType: data.vehicleType,
+          brandId: data.brandId ?? null,
+          modelId: data.modelId ?? null,
+          brandName: data.brandName,
+          modelName: data.modelName,
+          isCustomBrandModel: data.isCustomBrandModel ?? false,
+          nickname: data.nickname ?? null,
+          year: data.year ?? null,
+          registrationNumber: data.registrationNumber ?? null,
+          vin: data.vin ?? null,
+          color: data.color ?? null,
+          fuelType: data.fuelType ?? null,
+          currentOdometer: data.currentOdometer ?? 0,
+          odometerUpdatedAt: data.odometerUpdatedAt ?? null,
+          purchaseDate: data.purchaseDate ?? null,
+          notes: data.notes ?? null,
+          deletedAt: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        vehicles.set(id, created);
+        return created;
+      },
+      findMany: async ({
+        where,
+      }: {
+        where: {
+          userId: string;
+          deletedAt: null;
+          vehicleType?: VehicleType;
+        };
+      }) => {
+        return [...vehicles.values()].filter(
+          (v) =>
+            v.userId === where.userId &&
+            v.deletedAt === null &&
+            (!where.vehicleType || v.vehicleType === where.vehicleType),
+        );
+      },
+      findFirst: async ({
+        where,
+      }: {
+        where: { id: string; deletedAt: null };
+      }) => {
+        const v = vehicles.get(where.id);
+        if (!v || v.deletedAt !== null) return null;
+        return v;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<StoredVehicle>;
+      }) => {
+        const v = vehicles.get(where.id);
+        if (!v) return null;
+        Object.assign(v, data, { updatedAt: new Date() });
+        return v;
+      },
+    },
   };
 }
 
@@ -312,5 +564,122 @@ describe('Phase 1 Backend (e2e)', () => {
       .post('/auth/refresh')
       .set('Authorization', `Bearer ${refreshed.refreshToken}`)
       .expect(401);
+  });
+
+  it('GET /vehicle-catalog/brands and /vehicle-catalog/models filter catalog items', async () => {
+    const brandsRes = await request(app.getHttpServer())
+      .get('/vehicle-catalog/brands?vehicleType=BIKE')
+      .expect(200);
+
+    const brandsBody = brandsRes.body as Array<{ name: string }>;
+    expect(brandsBody).toHaveLength(1);
+    expect(brandsBody[0]?.name).toBe('Honda');
+
+    const modelsRes = await request(app.getHttpServer())
+      .get(
+        '/vehicle-catalog/models?brandId=20000000-0000-4000-8000-000000000001&vehicleType=BIKE',
+      )
+      .expect(200);
+
+    const modelsBody = modelsRes.body as Array<{ name: string }>;
+    expect(modelsBody).toHaveLength(1);
+    expect(modelsBody[0]?.name).toBe('CB350');
+  });
+
+  it('supports full Phase 2 vehicle CRUD, odometer updates, ownership checks, and soft delete', async () => {
+    const otherUserRes = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({
+        email: 'other-driver@example.com',
+        password: 'Password123!',
+        fullName: 'Other Driver',
+      })
+      .expect(201);
+    const otherToken = (otherUserRes.body as { accessToken: string })
+      .accessToken;
+
+    await request(app.getHttpServer()).get('/vehicles').expect(401);
+
+    const createCatalogRes = await request(app.getHttpServer())
+      .post('/vehicles')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        vehicleType: 'CAR',
+        brandId: '20000000-0000-4000-8000-000000000001',
+        modelId: '30000000-0000-4000-8000-000000000001',
+        nickname: 'Civic Daily',
+        year: 2023,
+        currentOdometer: 1000,
+      })
+      .expect(201);
+
+    const catalogVehicle = createCatalogRes.body as {
+      id: string;
+      brandName: string;
+      modelName: string;
+      isCustomBrandModel: boolean;
+    };
+    expect(catalogVehicle.brandName).toBe('Honda');
+    expect(catalogVehicle.modelName).toBe('Civic');
+    expect(catalogVehicle.isCustomBrandModel).toBe(false);
+
+    const createManualRes = await request(app.getHttpServer())
+      .post('/vehicles')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        vehicleType: 'BIKE',
+        brandName: 'Triumph',
+        modelName: 'Speed 400',
+        currentOdometer: 500,
+      })
+      .expect(201);
+
+    const manualVehicle = createManualRes.body as {
+      id: string;
+      isCustomBrandModel: boolean;
+    };
+    expect(manualVehicle.isCustomBrandModel).toBe(true);
+
+    const listRes = await request(app.getHttpServer())
+      .get('/vehicles')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    expect((listRes.body as unknown[]).length).toBe(2);
+
+    await request(app.getHttpServer())
+      .get(`/vehicles/${catalogVehicle.id}`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch(`/vehicles/${catalogVehicle.id}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ nickname: 'Civic Updated', color: 'Black' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .patch(`/vehicles/${catalogVehicle.id}/odometer`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ odometer: 900 })
+      .expect(400);
+
+    const odoRes = await request(app.getHttpServer())
+      .patch(`/vehicles/${catalogVehicle.id}/odometer`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ odometer: 1500 })
+      .expect(200);
+    expect((odoRes.body as { currentOdometer: number }).currentOdometer).toBe(
+      1500,
+    );
+
+    await request(app.getHttpServer())
+      .delete(`/vehicles/${catalogVehicle.id}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get(`/vehicles/${catalogVehicle.id}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(404);
   });
 });
