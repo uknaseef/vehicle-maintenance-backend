@@ -1,4 +1,4 @@
-import { PrismaClient, VehicleType } from '@prisma/client';
+import { MaintenanceCategory, PrismaClient, VehicleType } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
@@ -130,6 +130,127 @@ const CATALOG_SEED: SeedBrand[] = [
   },
 ];
 
+interface SeedMaintenanceTemplate {
+  name: string;
+  slug: string;
+  description: string;
+  category: MaintenanceCategory;
+  vehicleTypes: VehicleType[];
+  defaultIntervalKm: number | null;
+  defaultIntervalDays: number | null;
+}
+
+const MAINTENANCE_TEMPLATE_SEED: SeedMaintenanceTemplate[] = [
+  {
+    name: 'Engine Oil & Filter Change',
+    slug: 'engine-oil-filter-change',
+    description: 'Replace engine oil and oil filter to maintain engine lubrication and longevity.',
+    category: MaintenanceCategory.ENGINE,
+    vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+    defaultIntervalKm: 5000,
+    defaultIntervalDays: 180,
+  },
+  {
+    name: 'Air Filter Inspection / Replacement',
+    slug: 'air-filter-replacement',
+    description: 'Inspect and clean or replace the engine air filter.',
+    category: MaintenanceCategory.FILTERS,
+    vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+    defaultIntervalKm: 10000,
+    defaultIntervalDays: 365,
+  },
+  {
+    name: 'Brake Pads & Fluid Inspection',
+    slug: 'brake-pads-fluid-inspection',
+    description: 'Check brake pad thickness, rotor wear, and brake fluid level/condition.',
+    category: MaintenanceCategory.BRAKES,
+    vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+    defaultIntervalKm: 10000,
+    defaultIntervalDays: 180,
+  },
+  {
+    name: 'Tire Rotation & Alignment',
+    slug: 'tire-rotation-alignment',
+    description: 'Rotate tires for even wear and check wheel alignment and balancing.',
+    category: MaintenanceCategory.TIRES,
+    vehicleTypes: [VehicleType.CAR],
+    defaultIntervalKm: 10000,
+    defaultIntervalDays: 180,
+  },
+  {
+    name: 'Tire Tread & Pressure Check',
+    slug: 'tire-tread-pressure-check',
+    description: 'Inspect tire tread depth, sidewall condition, and adjust tire pressure.',
+    category: MaintenanceCategory.TIRES,
+    vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+    defaultIntervalKm: 2000,
+    defaultIntervalDays: 30,
+  },
+  {
+    name: 'Chain Cleaning, Lubrication & Tension',
+    slug: 'chain-lubrication-tension',
+    description: 'Clean, lubricate, and adjust drive chain tension and sprocket wear.',
+    category: MaintenanceCategory.CHAIN_DRIVE,
+    vehicleTypes: [VehicleType.BIKE],
+    defaultIntervalKm: 500,
+    defaultIntervalDays: 30,
+  },
+  {
+    name: 'Spark Plug Inspection / Replacement',
+    slug: 'spark-plug-replacement',
+    description: 'Inspect spark plugs for fouling or wear and replace if needed.',
+    category: MaintenanceCategory.ENGINE,
+    vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+    defaultIntervalKm: 15000,
+    defaultIntervalDays: 365,
+  },
+  {
+    name: 'Coolant Flush & Check',
+    slug: 'coolant-flush-check',
+    description: 'Check coolant level and flush/replace radiator coolant.',
+    category: MaintenanceCategory.FLUIDS,
+    vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+    defaultIntervalKm: 30000,
+    defaultIntervalDays: 730,
+  },
+  {
+    name: 'Battery & Charging System Check',
+    slug: 'battery-charging-check',
+    description: 'Test battery voltage, terminals, and alternator/stator charging health.',
+    category: MaintenanceCategory.ELECTRICAL,
+    vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+    defaultIntervalKm: null,
+    defaultIntervalDays: 180,
+  },
+  {
+    name: 'Transmission / Gear Oil Change',
+    slug: 'transmission-gear-oil-change',
+    description: 'Inspect and replace transmission or gear oil per manufacturer schedule.',
+    category: MaintenanceCategory.TRANSMISSION,
+    vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+    defaultIntervalKm: 40000,
+    defaultIntervalDays: 730,
+  },
+  {
+    name: 'Cabin Air Filter Replacement',
+    slug: 'cabin-air-filter-replacement',
+    description: 'Replace HVAC cabin air filter for clean interior airflow.',
+    category: MaintenanceCategory.FILTERS,
+    vehicleTypes: [VehicleType.CAR],
+    defaultIntervalKm: 15000,
+    defaultIntervalDays: 365,
+  },
+  {
+    name: 'Annual General Safety Inspection',
+    slug: 'annual-general-inspection',
+    description: 'Comprehensive annual inspection of lights, suspension, fluids, and chassis.',
+    category: MaintenanceCategory.GENERAL,
+    vehicleTypes: [VehicleType.CAR, VehicleType.BIKE],
+    defaultIntervalKm: null,
+    defaultIntervalDays: 365,
+  },
+];
+
 async function main(): Promise<void> {
   for (const brandData of CATALOG_SEED) {
     const brand = await prisma.vehicleBrand.upsert({
@@ -167,6 +288,25 @@ async function main(): Promise<void> {
         },
       });
     }
+  }
+
+  for (const templateData of MAINTENANCE_TEMPLATE_SEED) {
+    await prisma.maintenanceTemplate.upsert({
+      where: { slug: templateData.slug },
+      update: {
+        name: templateData.name,
+        description: templateData.description,
+        category: templateData.category,
+        vehicleTypes: templateData.vehicleTypes,
+        defaultIntervalKm: templateData.defaultIntervalKm,
+        defaultIntervalDays: templateData.defaultIntervalDays,
+        isActive: true,
+      },
+      create: {
+        ...templateData,
+        isActive: true,
+      },
+    });
   }
 }
 
