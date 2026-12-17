@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { FuelType, VehicleType } from '@prisma/client';
+import { FuelType, VehicleBodyType, VehicleType } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { VehiclesService } from './vehicles.service.js';
@@ -223,6 +223,120 @@ describe('VehiclesService', () => {
       where: { id: 'vehicle-1' },
       data: { deletedAt: expect.any(Date) },
     });
+  });
+
+  it('creates a car with a valid bodyType such as SUV', async () => {
+    mockPrisma.vehicle.create.mockResolvedValue({
+      id: 'vehicle-2',
+      userId: 'user-1',
+      vehicleType: VehicleType.CAR,
+      bodyType: VehicleBodyType.SUV,
+      brandId: null,
+      modelId: null,
+      brandName: 'Hyundai',
+      modelName: 'Creta',
+      isCustomBrandModel: true,
+    });
+
+    const result = await service.create('user-1', {
+      vehicleType: VehicleType.CAR,
+      bodyType: VehicleBodyType.SUV,
+      brandName: 'Hyundai',
+      modelName: 'Creta',
+    });
+
+    expect(result.bodyType).toBe(VehicleBodyType.SUV);
+    expect(mockPrisma.vehicle.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          vehicleType: VehicleType.CAR,
+          bodyType: VehicleBodyType.SUV,
+        }),
+      }),
+    );
+  });
+
+  it('creates a 2-wheeler with a valid bodyType such as SCOOTER', async () => {
+    mockPrisma.vehicle.create.mockResolvedValue({
+      id: 'vehicle-3',
+      userId: 'user-1',
+      vehicleType: VehicleType.BIKE,
+      bodyType: VehicleBodyType.SCOOTER,
+      brandId: null,
+      modelId: null,
+      brandName: 'Honda',
+      modelName: 'Activa',
+      isCustomBrandModel: true,
+    });
+
+    const result = await service.create('user-1', {
+      vehicleType: VehicleType.BIKE,
+      bodyType: VehicleBodyType.SCOOTER,
+      brandName: 'Honda',
+      modelName: 'Activa',
+    });
+
+    expect(result.bodyType).toBe(VehicleBodyType.SCOOTER);
+  });
+
+  it('rejects incompatible bodyType for the given vehicleType on create', async () => {
+    await expect(
+      service.create('user-1', {
+        vehicleType: VehicleType.CAR,
+        bodyType: VehicleBodyType.SCOOTER,
+        brandName: 'Toyota',
+        modelName: 'Corolla',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.create('user-1', {
+        vehicleType: VehicleType.BIKE,
+        bodyType: VehicleBodyType.SEDAN,
+        brandName: 'Yamaha',
+        modelName: 'R15',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects incompatible bodyType on update', async () => {
+    mockPrisma.vehicle.findFirst.mockResolvedValue({
+      id: 'vehicle-1',
+      userId: 'user-1',
+      vehicleType: VehicleType.CAR,
+      bodyType: VehicleBodyType.SUV,
+      brandId: null,
+      modelId: null,
+      brandName: 'Hyundai',
+      modelName: 'Creta',
+      deletedAt: null,
+    });
+
+    await expect(
+      service.update('user-1', 'vehicle-1', {
+        bodyType: VehicleBodyType.BIKE,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('filters vehicles by bodyType in findAll', async () => {
+    mockPrisma.vehicle.findMany.mockResolvedValue([]);
+
+    await service.findAll('user-1', {
+      vehicleType: VehicleType.CAR,
+      bodyType: VehicleBodyType.SEDAN,
+    });
+
+    expect(mockPrisma.vehicle.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: 'user-1',
+          deletedAt: null,
+          vehicleType: VehicleType.CAR,
+          bodyType: VehicleBodyType.SEDAN,
+        },
+      }),
+    );
   });
 });
 

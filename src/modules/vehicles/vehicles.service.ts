@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { FuelType, Vehicle, VehicleType } from '@prisma/client';
+import {
+  type FuelType,
+  type Vehicle,
+  VehicleBodyType,
+  VehicleType,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateVehicleDto } from './dto/create-vehicle.dto.js';
 import { GetVehiclesQueryDto } from './dto/get-vehicles-query.dto.js';
@@ -15,6 +20,7 @@ export interface VehicleResponse {
   id: string;
   userId: string;
   vehicleType: VehicleType;
+  bodyType: VehicleBodyType | null;
   brandId: string | null;
   modelId: string | null;
   brandName: string;
@@ -46,6 +52,7 @@ const VEHICLE_SELECT = {
   id: true,
   userId: true,
   vehicleType: true,
+  bodyType: true,
   brandId: true,
   modelId: true,
   brandName: true,
@@ -65,6 +72,32 @@ const VEHICLE_SELECT = {
   updatedAt: true,
 } as const;
 
+const ALLOWED_BODY_TYPES_BY_VEHICLE_TYPE: Record<
+  VehicleType,
+  readonly VehicleBodyType[]
+> = {
+  [VehicleType.CAR]: [
+    VehicleBodyType.SEDAN,
+    VehicleBodyType.SUV,
+    VehicleBodyType.HATCHBACK,
+    VehicleBodyType.COUPE,
+    VehicleBodyType.CONVERTIBLE,
+    VehicleBodyType.WAGON,
+    VehicleBodyType.MPV,
+    VehicleBodyType.PICKUP,
+    VehicleBodyType.VAN,
+    VehicleBodyType.OTHER,
+  ],
+  [VehicleType.BIKE]: [
+    VehicleBodyType.BIKE,
+    VehicleBodyType.SCOOTER,
+    VehicleBodyType.CRUISER,
+    VehicleBodyType.SPORTS_BIKE,
+    VehicleBodyType.MOPED,
+    VehicleBodyType.OTHER,
+  ],
+};
+
 @Injectable()
 export class VehiclesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -73,6 +106,8 @@ export class VehiclesService {
     userId: string,
     dto: CreateVehicleDto,
   ): Promise<VehicleResponse> {
+    this.validateBodyType(dto.vehicleType, dto.bodyType);
+
     const resolved = await this.resolveBrandAndModel({
       vehicleType: dto.vehicleType,
       brandId: dto.brandId,
@@ -87,6 +122,7 @@ export class VehiclesService {
       data: {
         userId,
         vehicleType: dto.vehicleType,
+        ...(dto.bodyType !== undefined ? { bodyType: dto.bodyType } : {}),
         ...resolved,
         ...(dto.nickname !== undefined ? { nickname: dto.nickname } : {}),
         ...(dto.year !== undefined ? { year: dto.year } : {}),
@@ -118,6 +154,7 @@ export class VehiclesService {
         userId,
         deletedAt: null,
         ...(query.vehicleType ? { vehicleType: query.vehicleType } : {}),
+        ...(query.bodyType ? { bodyType: query.bodyType } : {}),
       },
       select: VEHICLE_SELECT,
       orderBy: { createdAt: 'desc' },
@@ -137,6 +174,10 @@ export class VehiclesService {
   ): Promise<VehicleResponse> {
     const existing = await this.findOwnedVehicle(userId, vehicleId);
     const effectiveVehicleType = dto.vehicleType ?? existing.vehicleType;
+    const effectiveBodyType =
+      dto.bodyType !== undefined ? dto.bodyType : existing.bodyType;
+
+    this.validateBodyType(effectiveVehicleType, effectiveBodyType);
 
     const shouldResolveBrandModel =
       dto.vehicleType !== undefined ||
@@ -175,6 +216,7 @@ export class VehiclesService {
         ...(dto.vehicleType !== undefined
           ? { vehicleType: dto.vehicleType }
           : {}),
+        ...(dto.bodyType !== undefined ? { bodyType: dto.bodyType } : {}),
         ...brandModelUpdate,
         ...(dto.nickname !== undefined ? { nickname: dto.nickname } : {}),
         ...(dto.year !== undefined ? { year: dto.year } : {}),
@@ -234,6 +276,22 @@ export class VehiclesService {
     });
 
     return { message: 'Vehicle deleted successfully' };
+  }
+
+  private validateBodyType(
+    vehicleType: VehicleType,
+    bodyType?: VehicleBodyType | null,
+  ): void {
+    if (!bodyType) {
+      return;
+    }
+
+    const allowed = ALLOWED_BODY_TYPES_BY_VEHICLE_TYPE[vehicleType];
+    if (!allowed.includes(bodyType)) {
+      throw new BadRequestException(
+        `bodyType ${bodyType} is not valid for vehicleType ${vehicleType}`,
+      );
+    }
   }
 
   private async findOwnedVehicle(

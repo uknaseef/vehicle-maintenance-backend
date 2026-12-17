@@ -17,6 +17,24 @@ enum VehicleType {
   BIKE
 }
 
+enum VehicleBodyType {
+  SEDAN
+  SUV
+  HATCHBACK
+  COUPE
+  CONVERTIBLE
+  WAGON
+  MPV
+  PICKUP
+  VAN
+  BIKE
+  SCOOTER
+  CRUISER
+  SPORTS_BIKE
+  MOPED
+  OTHER
+}
+
 enum FuelType {
   PETROL
   DIESEL
@@ -111,7 +129,8 @@ model VehicleModel {
 model Vehicle {
   id                 String        @id @default(uuid()) @db.Uuid
   userId             String        @map("user_id") @db.Uuid
-  vehicleType        VehicleType   @map("vehicle_type")
+  vehicleType        VehicleType      @map("vehicle_type")
+  bodyType           VehicleBodyType? @map("body_type")
   brandId            String?       @map("brand_id") @db.Uuid
   modelId            String?       @map("model_id") @db.Uuid
   brandName          String        @map("brand_name")

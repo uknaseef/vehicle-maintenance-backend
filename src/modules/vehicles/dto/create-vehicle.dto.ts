@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { FuelType, VehicleType } from '@prisma/client';
+import { FuelType, VehicleBodyType, VehicleType } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsDateString,
@@ -22,6 +22,19 @@ export class CreateVehicleDto {
   })
   @IsEnum(VehicleType)
   vehicleType!: VehicleType;
+
+  @ApiPropertyOptional({
+    enum: VehicleBodyType,
+    description:
+      'Vehicle body / category type (e.g., SEDAN, SUV, HATCHBACK for CAR; BIKE, SCOOTER for BIKE)',
+    example: VehicleBodyType.SUV,
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsEnum(VehicleBodyType)
+  bodyType?: VehicleBodyType;
 
   @ApiPropertyOptional({
     description:
